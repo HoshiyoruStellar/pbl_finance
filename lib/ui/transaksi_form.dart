@@ -115,7 +115,7 @@ class _TransaksiFormState extends State<TransaksiForm> {
             ),
             const SizedBox(height: 16),
             DropdownButtonFormField<int>(
-              value: _kategoriId,
+              initialValue: _kategoriId,
               decoration: const InputDecoration(labelText: 'Kategori'),
               items: widget.kategori
                   .map(

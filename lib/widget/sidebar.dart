@@ -74,7 +74,7 @@ class Sidebar extends StatelessWidget {
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      'PBL Finance',
+                      'DompetAI',
                       style: Theme.of(context).textTheme.titleLarge,
                     ),
                   ],

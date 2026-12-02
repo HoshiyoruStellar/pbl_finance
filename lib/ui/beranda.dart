@@ -14,7 +14,7 @@ class BerandaPage extends StatelessWidget {
         child: Padding(
           padding: EdgeInsets.all(24),
           child: Text(
-            'Selamat Datang di PBL Finance',
+            'Selamat Datang di DompetAI!',
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
           ),

@@ -61,7 +61,7 @@ class _KategoriUpdateFormState extends State<KategoriUpdateForm> {
             ),
             const SizedBox(height: 16),
             DropdownButtonFormField<String>(
-              value: _tipeTransaksi,
+              initialValue: _tipeTransaksi,
               decoration: const InputDecoration(labelText: 'Tipe transaksi'),
               items: const [
                 DropdownMenuItem(value: 'Pengeluaran', child: Text('Pengeluaran')),
