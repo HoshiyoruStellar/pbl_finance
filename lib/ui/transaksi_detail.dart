@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../model/kategori.dart';
 import '../model/transaksi.dart';
+import '../utils/format_rupiah.dart';
 import 'transaksi_update_form.dart';
 
 class TransaksiDetail extends StatelessWidget {
@@ -83,7 +84,7 @@ class TransaksiDetail extends StatelessWidget {
                     const SizedBox(height: 20),
                     Text('Nominal', style: Theme.of(context).textTheme.labelLarge),
                     const SizedBox(height: 6),
-                    Text('Rp ${transaksi.nominal.toStringAsFixed(0)}'),
+                    Text(formatRupiah(transaksi.nominal)),
                     const SizedBox(height: 16),
                     Text('Tanggal', style: Theme.of(context).textTheme.labelLarge),
                     const SizedBox(height: 6),

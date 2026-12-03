@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../model/transaksi.dart';
+import '../utils/format_rupiah.dart';
 
 class TransaksiItem extends StatelessWidget {
   const TransaksiItem({
@@ -32,7 +33,7 @@ class TransaksiItem extends StatelessWidget {
         ),
         subtitle: Text('$namaKategori • ${_formatTanggal(transaksi.tanggal)}'),
         trailing: Text(
-          'Rp ${transaksi.nominal.toStringAsFixed(0)}',
+          formatRupiah(transaksi.nominal),
           style: const TextStyle(fontWeight: FontWeight.w600),
         ),
         onTap: onTap,
