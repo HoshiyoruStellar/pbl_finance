@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../model/user.dart';
 import '../ui/beranda.dart';
-import '../ui/kategori_page.dart';
 import '../ui/login.dart';
+import '../ui/profil_page.dart';
 import '../ui/transaksi_page.dart';
 
 class Sidebar extends StatelessWidget {
@@ -16,8 +17,8 @@ class Sidebar extends StatelessWidget {
 
     final destination = switch (page) {
       'Beranda' => const BerandaPage(),
-      'Kategori' => const KategoriPage(),
       'Transaksi' => const TransaksiPage(),
+      'Profil' => const ProfilPage(),
       _ => null,
     };
     if (destination == null) return;
@@ -27,24 +28,8 @@ class Sidebar extends StatelessWidget {
     );
   }
 
-  void _showProfile(BuildContext context) {
-    Navigator.pop(context);
-    showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Profil'),
-        content: const Text('Profil pengguna belum tersedia pada demo statis.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Tutup'),
-          ),
-        ],
-      ),
-    );
-  }
-
   void _logout(BuildContext context) {
+    UserSession.currentUser = null;
     Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute<void>(builder: (_) => const LoginPage()),
       (route) => false,
@@ -53,6 +38,8 @@ class Sidebar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final user = UserSession.currentUser;
+
     return Drawer(
       child: SafeArea(
         child: Column(
@@ -69,26 +56,32 @@ class Sidebar extends StatelessWidget {
                   children: [
                     Icon(
                       Icons.account_balance_wallet,
-                      size: 40,
+                      size: 36,
                       color: Theme.of(context).colorScheme.primary,
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 10),
                     Text(
-                      'DompetAI',
-                      style: Theme.of(context).textTheme.titleLarge,
+                      user?.nama ?? 'DompetAI',
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.bold,
+                          ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
+                    if (user != null)
+                      Text(
+                        user.email,
+                        style: Theme.of(context).textTheme.bodySmall,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                   ],
                 ),
               ),
             ),
             _menuItem(context, 'Beranda', Icons.home_outlined),
-            _menuItem(context, 'Kategori', Icons.category_outlined),
             _menuItem(context, 'Transaksi', Icons.receipt_long_outlined),
-            ListTile(
-              leading: const Icon(Icons.person_outline),
-              title: const Text('Profil'),
-              onTap: () => _showProfile(context),
-            ),
+            _menuItem(context, 'Profil', Icons.person_outline),
             const Spacer(),
             const Divider(),
             ListTile(

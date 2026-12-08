@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 class GeminiServices {
-  static const String _apiKey = String.fromEnvironment('DompetAI_Key');
+  static const String _apiKey = 'Gemini API Key taruh di sini';
   static const String _model = 'gemini-3.5-flash-lite';
 
   static final riwayatChat = [
@@ -28,8 +28,7 @@ class GeminiServices {
     required String ringkasanKeuangan,
   }) async {
     if (_apiKey.isEmpty) {
-      return 'API Key belum terbaca. Jalankan aplikasi dengan perintah:\n'
-          'flutter run -d windows --dart-define=DompetAI_Key=API_KEY_KAMU';
+      return 'Gemini API Key taruh di sini';
     }
 
     final uri = Uri.parse(
@@ -61,6 +60,7 @@ $ringkasanKeuangan
       // Lewati salam pembuka awal atau pesan error agar urutan role tetap valid
       if (teks.isEmpty ||
           teks.startsWith('Halo! Ada yang mau kamu cek') ||
+          teks.startsWith('API Key belum') ||
           teks.startsWith('Gagal terhubung') ||
           teks.startsWith('Koneksi bermasalah')) {
         continue;

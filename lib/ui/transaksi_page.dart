@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../model/kategori.dart';
 import '../model/transaksi.dart';
+import '../services/database_services.dart';
 import '../widget/sidebar.dart';
 import 'transaksi_detail.dart';
 import 'transaksi_form.dart';
@@ -15,71 +15,72 @@ class TransaksiPage extends StatefulWidget {
 }
 
 class _TransaksiPageState extends State<TransaksiPage> {
-  final List<Kategori> _kategori = const [
-    Kategori(id: 1, nama_kategori: 'Makanan', tipe_transaksi: 'Pengeluaran'),
-    Kategori(id: 2, nama_kategori: 'Gaji', tipe_transaksi: 'Pemasukan'),
-    Kategori(id: 3, nama_kategori: 'Transport', tipe_transaksi: 'Pengeluaran'),
-  ];
+  final DatabaseService _dbService = DatabaseService();
 
-  final List<Transaksi> _transaksi = [
-    Transaksi(
-      id: 1,
-      judul_transaksi: 'Makan siang',
-      nominal: 35000,
-      tanggal: DateTime(2026, 10, 14),
-      kategori_id: 1,
-    ),
-    Transaksi(
-      id: 2,
-      judul_transaksi: 'Gaji bulanan',
-      nominal: 5000000,
-      tanggal: DateTime(2026, 10, 1),
-      kategori_id: 2,
-    ),
-    Transaksi(
-      id: 3,
-      judul_transaksi: 'Ongkos perjalanan',
-      nominal: 15000,
-      tanggal: DateTime(2026, 10, 13),
-      kategori_id: 3,
-    ),
-  ];
+  List<Transaksi> _transaksi = [];
+  bool _isLoading = true;
 
-  String _namaKategori(int id) {
-    for (final kategori in _kategori) {
-      if (kategori.id == id) return kategori.nama_kategori;
+  @override
+  void initState() {
+    super.initState();
+    _loadTransaksi();
+  }
+
+  Future<void> _loadTransaksi() async {
+    setState(() => _isLoading = true);
+    try {
+      final data = await _dbService.getTransaksi();
+      final hasil = data.map((item) {
+        return Transaksi(
+          id: int.tryParse(item['id']?.toString() ?? '0') ?? 0,
+          firebaseId: item['firebaseId']?.toString(),
+          judul_transaksi: item['judul_transaksi']?.toString() ?? '',
+          nominal: (item['nominal'] as num?)?.toDouble() ?? 0,
+          tipe_transaksi:
+              item['tipe_transaksi']?.toString() ?? 'Pengeluaran',
+          nama_kategori: item['nama_kategori']?.toString() ?? 'Umum',
+          tanggal: DateTime.tryParse(item['tanggal']?.toString() ?? '') ??
+              DateTime.now(),
+        );
+      }).toList();
+
+      if (!mounted) return;
+      setState(() {
+        _transaksi = hasil;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal memuat transaksi: $e')),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
     }
-    return 'Kategori tidak ditemukan';
   }
 
   Future<void> _tambahTransaksi() async {
     final transaksi = await Navigator.of(context).push<Transaksi>(
       MaterialPageRoute<Transaksi>(
-        builder: (_) => TransaksiForm(kategori: _kategori),
+        builder: (_) => const TransaksiForm(),
       ),
     );
     if (transaksi != null && mounted) {
-      setState(() => _transaksi.add(transaksi));
+      await _loadTransaksi();
     }
   }
 
   Future<void> _bukaDetail(Transaksi transaksi) async {
     final result = await Navigator.of(context).push<Object>(
       MaterialPageRoute<Object>(
-        builder: (_) => TransaksiDetail(
-          transaksi: transaksi,
-          namaKategori: _namaKategori(transaksi.kategori_id),
-          kategori: _kategori,
-        ),
+        builder: (_) => TransaksiDetail(transaksi: transaksi),
       ),
     );
     if (!mounted) return;
 
-    if (result == true) {
-      setState(() => _transaksi.removeWhere((item) => item.id == transaksi.id));
-    } else if (result is Transaksi) {
-      final index = _transaksi.indexWhere((item) => item.id == result.id);
-      if (index != -1) setState(() => _transaksi[index] = result);
+    if (result == true || result is Transaksi) {
+      await _loadTransaksi();
     }
   }
 
@@ -88,21 +89,34 @@ class _TransaksiPageState extends State<TransaksiPage> {
     return Scaffold(
       appBar: AppBar(title: const Text('Transaksi')),
       drawer: const Sidebar(currentPage: 'Transaksi'),
-      body: _transaksi.isEmpty
-          ? const Center(
-              child: Text('Belum ada transaksi. Tambahkan transaksi baru.'),
-            )
-          : ListView.builder(
-              padding: const EdgeInsets.all(16),
-              itemCount: _transaksi.length,
-              itemBuilder: (context, index) {
-                final transaksi = _transaksi[index];
-                return TransaksiItem(
-                  transaksi: transaksi,
-                  namaKategori: _namaKategori(transaksi.kategori_id),
-                  onTap: () => _bukaDetail(transaksi),
-                );
-              },
+      body: _isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : RefreshIndicator(
+              onRefresh: _loadTransaksi,
+              child: _transaksi.isEmpty
+                  ? ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      children: const [
+                        SizedBox(height: 200),
+                        Center(
+                          child: Text(
+                            'Belum ada transaksi. Tambahkan transaksi baru.',
+                          ),
+                        ),
+                      ],
+                    )
+                  : ListView.builder(
+                      padding: const EdgeInsets.all(16),
+                      itemCount: _transaksi.length,
+                      itemBuilder: (context, index) {
+                        final transaksi = _transaksi[index];
+                        return TransaksiItem(
+                          transaksi: transaksi,
+                          namaKategori: transaksi.nama_kategori,
+                          onTap: () => _bukaDetail(transaksi),
+                        );
+                      },
+                    ),
             ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _tambahTransaksi,
@@ -111,4 +125,4 @@ class _TransaksiPageState extends State<TransaksiPage> {
       ),
     );
   }
-}
+} 

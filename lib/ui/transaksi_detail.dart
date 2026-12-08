@@ -1,21 +1,27 @@
 import 'package:flutter/material.dart';
 
-import '../model/kategori.dart';
 import '../model/transaksi.dart';
+import '../services/database_services.dart';
 import '../utils/format_rupiah.dart';
 import 'transaksi_update_form.dart';
 
-class TransaksiDetail extends StatelessWidget {
+class TransaksiDetail extends StatefulWidget {
   const TransaksiDetail({
     super.key,
     required this.transaksi,
-    required this.namaKategori,
-    required this.kategori,
+    this.bisaEdit = true,
   });
 
   final Transaksi transaksi;
-  final String namaKategori;
-  final List<Kategori> kategori;
+  final bool bisaEdit;
+
+  @override
+  State<TransaksiDetail> createState() => _TransaksiDetailState();
+}
+
+class _TransaksiDetailState extends State<TransaksiDetail> {
+  final DatabaseService _dbService = DatabaseService();
+  bool _isDeleting = false;
 
   String _formatTanggal(DateTime tanggal) {
     final hari = tanggal.day.toString().padLeft(2, '0');
@@ -23,26 +29,25 @@ class TransaksiDetail extends StatelessWidget {
     return '$hari/$bulan/${tanggal.year}';
   }
 
-  Future<void> _ubah(BuildContext context) async {
+  Future<void> _ubah() async {
     final updated = await Navigator.of(context).push<Transaksi>(
       MaterialPageRoute<Transaksi>(
-        builder: (_) => TransaksiUpdateForm(
-          transaksi: transaksi,
-          kategori: kategori,
-        ),
+        builder: (_) => TransaksiUpdateForm(transaksi: widget.transaksi),
       ),
     );
-    if (context.mounted && updated != null) {
+    if (mounted && updated != null) {
       Navigator.pop(context, updated);
     }
   }
 
-  Future<void> _hapus(BuildContext context) async {
+  Future<void> _hapus() async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Hapus transaksi?'),
-        content: Text('Transaksi "${transaksi.judul_transaksi}" akan dihapus.'),
+        content: Text(
+          'Transaksi "${widget.transaksi.judul_transaksi}" akan dihapus.',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -55,8 +60,26 @@ class TransaksiDetail extends StatelessWidget {
         ],
       ),
     );
-    if (context.mounted && confirmed == true) {
+
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _isDeleting = true);
+    try {
+      final targetId =
+          widget.transaksi.firebaseId ?? widget.transaksi.id.toString();
+      await _dbService.hapusTransaksi(targetId);
+
+      if (!mounted) return;
       Navigator.pop(context, true);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal menghapus transaksi: $e')),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isDeleting = false);
+      }
     }
   }
 
@@ -75,39 +98,66 @@ class TransaksiDetail extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Judul transaksi', style: Theme.of(context).textTheme.labelLarge),
+                    Text(
+                      'Judul transaksi',
+                      style: Theme.of(context).textTheme.labelLarge,
+                    ),
                     const SizedBox(height: 6),
                     Text(
-                      transaksi.judul_transaksi,
+                      widget.transaksi.judul_transaksi,
                       style: Theme.of(context).textTheme.headlineSmall,
                     ),
                     const SizedBox(height: 20),
-                    Text('Nominal', style: Theme.of(context).textTheme.labelLarge),
+                    Text(
+                      'Tipe transaksi',
+                      style: Theme.of(context).textTheme.labelLarge,
+                    ),
                     const SizedBox(height: 6),
-                    Text(formatRupiah(transaksi.nominal)),
+                    Text(widget.transaksi.tipe_transaksi),
                     const SizedBox(height: 16),
-                    Text('Tanggal', style: Theme.of(context).textTheme.labelLarge),
+                    Text(
+                      'Nominal',
+                      style: Theme.of(context).textTheme.labelLarge,
+                    ),
                     const SizedBox(height: 6),
-                    Text(_formatTanggal(transaksi.tanggal)),
+                    Text(formatRupiah(widget.transaksi.nominal)),
                     const SizedBox(height: 16),
-                    Text('Kategori', style: Theme.of(context).textTheme.labelLarge),
+                    Text(
+                      'Kategori / Keterangan',
+                      style: Theme.of(context).textTheme.labelLarge,
+                    ),
                     const SizedBox(height: 6),
-                    Text(namaKategori),
+                    Text(widget.transaksi.nama_kategori),
+                    const SizedBox(height: 16),
+                    Text(
+                      'Tanggal',
+                      style: Theme.of(context).textTheme.labelLarge,
+                    ),
+                    const SizedBox(height: 6),
+                    Text(_formatTanggal(widget.transaksi.tanggal)),
                   ],
                 ),
               ),
             ),
-            const SizedBox(height: 16),
-            FilledButton.icon(
-              onPressed: () => _ubah(context),
-              icon: const Icon(Icons.edit_outlined),
-              label: const Text('Ubah'),
-            ),
-            OutlinedButton.icon(
-              onPressed: () => _hapus(context),
-              icon: const Icon(Icons.delete_outline),
-              label: const Text('Hapus'),
-            ),
+            if (widget.bisaEdit) ...[
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                onPressed: _isDeleting ? null : _ubah,
+                icon: const Icon(Icons.edit_outlined),
+                label: const Text('Ubah'),
+              ),
+              OutlinedButton.icon(
+                onPressed: _isDeleting ? null : _hapus,
+                icon: _isDeleting
+                    ? const SizedBox(
+                        height: 18,
+                        width: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.delete_outline),
+                label: const Text('Hapus'),
+              ),
+            ],
           ],
         ),
       ),

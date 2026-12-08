@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:pbl_finance/services/gemini_services.dart';
+
+import '../model/user.dart';
+import '../services/database_services.dart';
+import '../services/gemini_services.dart';
+import '../utils/format_rupiah.dart';
 
 class AsistenAiPage extends StatefulWidget {
   const AsistenAiPage({super.key});
@@ -11,23 +15,153 @@ class AsistenAiPage extends StatefulWidget {
 class _AsistenAiPageState extends State<AsistenAiPage> {
   final TextEditingController _pesanController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
+  final DatabaseService _dbService = DatabaseService();
 
   final _daftarChat = GeminiServices.riwayatChat;
 
   bool _sedangMemuat = false;
+  bool _sedangMemuatRiwayat = true;
 
-  String _ambilRingkasanKeuangan() {
-    return '''
-- Total Pemasukan Bulan Ini: Rp3.500.000
-- Total Pengeluaran Bulan Ini: Rp2.150.000
-- Sisa Saldo: Rp1.350.000
-- Rincian Kategori: Makanan & Minuman (Rp1.100.000), Transportasi (Rp450.000), Tagihan & Internet (Rp350.000), Hiburan (Rp250.000)
+  static const String _salamPembuka =
+      'Halo! Ada yang mau kamu cek atau diskusikan soal keuanganmu hari ini?';
+
+  @override
+  void initState() {
+    super.initState();
+    _muatRiwayatChat();
+  }
+
+  Future<void> _muatRiwayatChat() async {
+    setState(() => _sedangMemuatRiwayat = true);
+    try {
+      final riwayatDb = await _dbService.getRiwayatChat(UserSession.userId);
+      if (!mounted) return;
+      setState(() {
+        _daftarChat.clear();
+        if (riwayatDb.isEmpty) {
+          _daftarChat.add({'pengirim': 'ai', 'teks': _salamPembuka});
+        } else {
+          _daftarChat.addAll(riwayatDb);
+        }
+      });
+      _scrollKeBawah();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal memuat riwayat chat: $e')),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _sedangMemuatRiwayat = false);
+      }
+    }
+  }
+
+  Future<void> _konfirmasiHapusRiwayat() async {
+    final konfirmasi = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Hapus riwayat chat?'),
+        content: const Text(
+          'Seluruh percakapan dengan Asisten DompetAI akan dihapus dari database.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+
+    if (konfirmasi != true || !mounted) return;
+
+    try {
+      await _dbService.hapusSemuaChat(UserSession.userId);
+      if (!mounted) return;
+      setState(() {
+        _daftarChat
+          ..clear()
+          ..add({'pengirim': 'ai', 'teks': _salamPembuka});
+      });
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal menghapus riwayat chat: $e')),
+      );
+    }
+  }
+
+  Future<String> _ambilRingkasanKeuangan() async {
+    try {
+      final data = await _dbService.getTransaksi();
+      if (data.isEmpty) {
+        return '''
+- Total Pemasukan: Rp0
+- Total Pengeluaran: Rp0
+- Sisa Saldo: Rp0
+- Status: Belum ada transaksi yang tercatat di database.
 ''';
+      }
+
+      double totalPemasukan = 0;
+      double totalPengeluaran = 0;
+      final Map<String, double> pengeluaranPerKategori = {};
+      final List<String> daftarTransaksiTeks = [];
+
+      for (final item in data) {
+        final judul = item['judul_transaksi']?.toString() ?? '-';
+        final nominal = (item['nominal'] as num?)?.toDouble() ?? 0;
+        final tipe = item['tipe_transaksi']?.toString() ?? 'Pengeluaran';
+        final kategori = item['nama_kategori']?.toString() ?? 'Umum';
+        final tanggalRaw = item['tanggal']?.toString() ?? '';
+        final tanggal = DateTime.tryParse(tanggalRaw);
+        final tanggalStr = tanggal != null
+            ? '${tanggal.day.toString().padLeft(2, '0')}/${tanggal.month.toString().padLeft(2, '0')}/${tanggal.year}'
+            : tanggalRaw;
+
+        if (tipe.toLowerCase() == 'pemasukan') {
+          totalPemasukan += nominal;
+        } else {
+          totalPengeluaran += nominal;
+          pengeluaranPerKategori[kategori] =
+              (pengeluaranPerKategori[kategori] ?? 0) + nominal;
+        }
+
+        daftarTransaksiTeks.add(
+          '  * [$tipe] $judul ($kategori): ${formatRupiah(nominal)} pada $tanggalStr',
+        );
+      }
+
+      final sisaSaldo = totalPemasukan - totalPengeluaran;
+      final rincianKategori = pengeluaranPerKategori.isEmpty
+          ? 'Belum ada pengeluaran'
+          : pengeluaranPerKategori.entries
+              .map((e) => '${e.key} (${formatRupiah(e.value)})')
+              .join(', ');
+
+      return '''
+- Total Pemasukan: ${formatRupiah(totalPemasukan)}
+- Total Pengeluaran: ${formatRupiah(totalPengeluaran)}
+- Sisa Saldo: ${formatRupiah(sisaSaldo)}
+- Rincian Pengeluaran per Kategori: $rincianKategori
+- Daftar Transaksi Tercatat:
+${daftarTransaksiTeks.join('\n')}
+''';
+    } catch (e) {
+      return 'Gagal memuat data transaksi terbaru dari database ($e).';
+    }
   }
 
   Future<void> _kirimPesan([String? teksCepat]) async {
     final teks = (teksCepat ?? _pesanController.text).trim();
     if (teks.isEmpty || _sedangMemuat) return;
+
+    final userId = UserSession.userId;
 
     setState(() {
       _daftarChat.add({'pengirim': 'user', 'teks': teks});
@@ -36,10 +170,32 @@ class _AsistenAiPageState extends State<AsistenAiPage> {
     });
     _scrollKeBawah();
 
+    try {
+      await _dbService.simpanPesanChat(userId, 'user', teks);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Gagal simpan chat ke database: $e')),
+        );
+      }
+    }
+
+    final ringkasan = await _ambilRingkasanKeuangan();
+
     final balasanAi = await GeminiServices.tanyaAsistenKeuangan(
       pesanPengguna: teks,
-      ringkasanKeuangan: _ambilRingkasanKeuangan(),
+      ringkasanKeuangan: ringkasan,
     );
+
+    try {
+      await _dbService.simpanPesanChat(userId, 'ai', balasanAi);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Gagal simpan balasan AI ke database: $e')),
+        );
+      }
+    }
 
     if (!mounted) return;
     setState(() {
@@ -80,50 +236,59 @@ class _AsistenAiPageState extends State<AsistenAiPage> {
       appBar: AppBar(
         title: const Text('Asisten DompetAI'),
         centerTitle: true,
+        actions: [
+          if (_daftarChat.length > 1)
+            IconButton(
+              tooltip: 'Hapus riwayat chat',
+              onPressed: _sedangMemuat ? null : _konfirmasiHapusRiwayat,
+              icon: const Icon(Icons.delete_sweep_outlined),
+            ),
+        ],
       ),
       body: Column(
         children: [
-          // Daftar pesan chat
           Expanded(
-            child: ListView.builder(
-              controller: _scrollController,
-              padding: const EdgeInsets.all(16),
-              itemCount: _daftarChat.length,
-              itemBuilder: (context, index) {
-                final item = _daftarChat[index];
-                final isUser = item['pengirim'] == 'user';
+            child: _sedangMemuatRiwayat
+                ? const Center(child: CircularProgressIndicator())
+                : ListView.builder(
+                    controller: _scrollController,
+                    padding: const EdgeInsets.all(16),
+                    itemCount: _daftarChat.length,
+                    itemBuilder: (context, index) {
+                      final item = _daftarChat[index];
+                      final isUser = item['pengirim'] == 'user';
 
-                return Align(
-                  alignment:
-                      isUser ? Alignment.centerRight : Alignment.centerLeft,
-                  child: Container(
-                    margin: const EdgeInsets.only(bottom: 12),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 10,
-                    ),
-                    constraints: BoxConstraints(
-                      maxWidth: MediaQuery.of(context).size.width * 0.78,
-                    ),
-                    decoration: BoxDecoration(
-                      color: isUser
-                          ? Theme.of(context).colorScheme.primary
-                          : Colors.grey.shade200,
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: Text(
-                      item['teks'] ?? '',
-                      style: TextStyle(
-                        color: isUser ? Colors.white : Colors.black87,
-                        height: 1.4,
-                      ),
-                    ),
+                      return Align(
+                        alignment: isUser
+                            ? Alignment.centerRight
+                            : Alignment.centerLeft,
+                        child: Container(
+                          margin: const EdgeInsets.only(bottom: 12),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
+                          constraints: BoxConstraints(
+                            maxWidth: MediaQuery.of(context).size.width * 0.78,
+                          ),
+                          decoration: BoxDecoration(
+                            color: isUser
+                                ? Theme.of(context).colorScheme.primary
+                                : Colors.grey.shade200,
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: Text(
+                            item['teks'] ?? '',
+                            style: TextStyle(
+                              color: isUser ? Colors.white : Colors.black87,
+                              height: 1.4,
+                            ),
+                          ),
+                        ),
+                      );
+                    },
                   ),
-                );
-              },
-            ),
           ),
-
           if (_sedangMemuat)
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 8),
@@ -140,8 +305,6 @@ class _AsistenAiPageState extends State<AsistenAiPage> {
                 ],
               ),
             ),
-
-          // Tombol pertanyaan cepat
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -157,8 +320,6 @@ class _AsistenAiPageState extends State<AsistenAiPage> {
               }).toList(),
             ),
           ),
-
-          // Kolom ketik pesan
           SafeArea(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
