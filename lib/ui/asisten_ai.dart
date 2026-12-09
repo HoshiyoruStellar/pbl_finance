@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../model/user.dart';
+import '../services/budget_services.dart';
 import '../services/database_services.dart';
 import '../services/gemini_services.dart';
+import '../utils/app_colors.dart';
 import '../utils/format_rupiah.dart';
 
 class AsistenAiPage extends StatefulWidget {
@@ -22,9 +24,6 @@ class _AsistenAiPageState extends State<AsistenAiPage> {
   bool _sedangMemuat = false;
   bool _sedangMemuatRiwayat = true;
 
-  static const String _salamPembuka =
-      'Halo! Ada yang mau kamu cek atau diskusikan soal keuanganmu hari ini?';
-
   @override
   void initState() {
     super.initState();
@@ -32,24 +31,18 @@ class _AsistenAiPageState extends State<AsistenAiPage> {
   }
 
   Future<void> _muatRiwayatChat() async {
+    final userId = UserSession.currentUserId;
     setState(() => _sedangMemuatRiwayat = true);
     try {
-      final riwayatDb = await _dbService.getRiwayatChat(UserSession.userId);
-      if (!mounted) return;
-      setState(() {
-        _daftarChat.clear();
-        if (riwayatDb.isEmpty) {
-          _daftarChat.add({'pengirim': 'ai', 'teks': _salamPembuka});
-        } else {
-          _daftarChat.addAll(riwayatDb);
-        }
-      });
+      await GeminiServices.muatRiwayatChat(userId);
+      if (!mounted || UserSession.currentUser?.firebaseId != userId) return;
+      setState(() {});
       _scrollKeBawah();
     } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Gagal memuat riwayat chat: $e')),
-      );
+      if (!mounted || UserSession.currentUser?.firebaseId != userId) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Gagal memuat riwayat chat: $e')));
     } finally {
       if (mounted) {
         setState(() => _sedangMemuatRiwayat = false);
@@ -58,6 +51,7 @@ class _AsistenAiPageState extends State<AsistenAiPage> {
   }
 
   Future<void> _konfirmasiHapusRiwayat() async {
+    final userId = UserSession.currentUserId;
     final konfirmasi = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -78,32 +72,37 @@ class _AsistenAiPageState extends State<AsistenAiPage> {
       ),
     );
 
-    if (konfirmasi != true || !mounted) return;
+    if (konfirmasi != true ||
+        !mounted ||
+        UserSession.currentUser?.firebaseId != userId) {
+      return;
+    }
 
     try {
-      await _dbService.hapusSemuaChat(UserSession.userId);
-      if (!mounted) return;
-      setState(() {
-        _daftarChat
-          ..clear()
-          ..add({'pengirim': 'ai', 'teks': _salamPembuka});
-      });
+      await _dbService.hapusSemuaChat(userId);
+      if (!mounted || UserSession.currentUser?.firebaseId != userId) return;
+      GeminiServices.resetRiwayatChat();
+      setState(() {});
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || UserSession.currentUser?.firebaseId != userId) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Gagal menghapus riwayat chat: $e')),
       );
     }
   }
 
-  Future<String> _ambilRingkasanKeuangan() async {
+  Future<String> _ambilRingkasanKeuangan(String userId) async {
     try {
       final data = await _dbService.getTransaksi();
+      if (UserSession.currentUser?.firebaseId != userId) {
+        return 'Data akun berubah saat ringkasan sedang dimuat.';
+      }
       if (data.isEmpty) {
+        final sisaSaldo = -BudgetServices.totalBudgetSudahDigunakan;
         return '''
 - Total Pemasukan: Rp0
 - Total Pengeluaran: Rp0
-- Sisa Saldo: Rp0
+- Sisa Saldo: ${formatRupiah(sisaSaldo)}
 - Status: Belum ada transaksi yang tercatat di database.
 ''';
       }
@@ -137,12 +136,15 @@ class _AsistenAiPageState extends State<AsistenAiPage> {
         );
       }
 
-      final sisaSaldo = totalPemasukan - totalPengeluaran;
+      final sisaSaldo =
+          totalPemasukan -
+          totalPengeluaran -
+          BudgetServices.totalBudgetSudahDigunakan;
       final rincianKategori = pengeluaranPerKategori.isEmpty
           ? 'Belum ada pengeluaran'
           : pengeluaranPerKategori.entries
-              .map((e) => '${e.key} (${formatRupiah(e.value)})')
-              .join(', ');
+                .map((e) => '${e.key} (${formatRupiah(e.value)})')
+                .join(', ');
 
       return '''
 - Total Pemasukan: ${formatRupiah(totalPemasukan)}
@@ -161,7 +163,7 @@ ${daftarTransaksiTeks.join('\n')}
     final teks = (teksCepat ?? _pesanController.text).trim();
     if (teks.isEmpty || _sedangMemuat) return;
 
-    final userId = UserSession.userId;
+    final userId = UserSession.currentUserId;
 
     setState(() {
       _daftarChat.add({'pengirim': 'user', 'teks': teks});
@@ -173,31 +175,33 @@ ${daftarTransaksiTeks.join('\n')}
     try {
       await _dbService.simpanPesanChat(userId, 'user', teks);
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Gagal simpan chat ke database: $e')),
-        );
-      }
+      if (!mounted || UserSession.currentUser?.firebaseId != userId) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal simpan chat ke database: $e')),
+      );
     }
 
-    final ringkasan = await _ambilRingkasanKeuangan();
+    if (!mounted || UserSession.currentUser?.firebaseId != userId) return;
+
+    final ringkasan = await _ambilRingkasanKeuangan(userId);
+    if (!mounted || UserSession.currentUser?.firebaseId != userId) return;
 
     final balasanAi = await GeminiServices.tanyaAsistenKeuangan(
       pesanPengguna: teks,
       ringkasanKeuangan: ringkasan,
     );
+    if (!mounted || UserSession.currentUser?.firebaseId != userId) return;
 
     try {
       await _dbService.simpanPesanChat(userId, 'ai', balasanAi);
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Gagal simpan balasan AI ke database: $e')),
-        );
-      }
+      if (!mounted || UserSession.currentUser?.firebaseId != userId) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal simpan balasan AI ke database: $e')),
+      );
     }
 
-    if (!mounted) return;
+    if (!mounted || UserSession.currentUser?.firebaseId != userId) return;
     setState(() {
       _daftarChat.add({'pengirim': 'ai', 'teks': balasanAi});
       _sedangMemuat = false;
@@ -272,15 +276,16 @@ ${daftarTransaksiTeks.join('\n')}
                             maxWidth: MediaQuery.of(context).size.width * 0.78,
                           ),
                           decoration: BoxDecoration(
-                            color: isUser
-                                ? Theme.of(context).colorScheme.primary
-                                : Colors.grey.shade200,
+                            color: isUser ? AppColors.cyan : Colors.white,
+                            border: isUser
+                                ? null
+                                : Border.all(color: const Color(0xFFE5E7EB)),
                             borderRadius: BorderRadius.circular(14),
                           ),
                           child: Text(
                             item['teks'] ?? '',
                             style: TextStyle(
-                              color: isUser ? Colors.white : Colors.black87,
+                              color: isUser ? AppColors.onCyan : Colors.black87,
                               height: 1.4,
                             ),
                           ),
@@ -298,7 +303,10 @@ ${daftarTransaksiTeks.join('\n')}
                   SizedBox(
                     width: 16,
                     height: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2),
+                    child: CircularProgressIndicator(
+                      color: AppColors.cyanBright,
+                      strokeWidth: 2,
+                    ),
                   ),
                   SizedBox(width: 8),
                   Text('DompetAI sedang menganalisis...'),
@@ -320,34 +328,43 @@ ${daftarTransaksiTeks.join('\n')}
               }).toList(),
             ),
           ),
-          SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _pesanController,
-                      textInputAction: TextInputAction.send,
-                      onSubmitted: (_) => _kirimPesan(),
-                      decoration: InputDecoration(
-                        hintText: 'Tanya sesuatu tentang keuanganmu...',
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(24),
-                        ),
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 10,
+          Container(
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              border: Border(top: BorderSide(color: Color(0xFFE5E7EB))),
+            ),
+            child: SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _pesanController,
+                        textInputAction: TextInputAction.send,
+                        onSubmitted: (_) => _kirimPesan(),
+                        decoration: InputDecoration(
+                          filled: true,
+                          fillColor: Colors.white,
+                          hintText: 'Tanya sesuatu tentang keuanganmu...',
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(24),
+                          ),
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 10,
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  IconButton.filled(
-                    onPressed: _sedangMemuat ? null : () => _kirimPesan(),
-                    icon: const Icon(Icons.send),
-                  ),
-                ],
+                    const SizedBox(width: 8),
+                    IconButton.filled(
+                      onPressed: _sedangMemuat ? null : () => _kirimPesan(),
+                      icon: const Icon(Icons.send),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

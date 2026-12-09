@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../model/transaksi.dart';
+import '../model/user.dart';
+import '../services/budget_services.dart';
 import '../services/database_services.dart';
+import '../utils/app_colors.dart';
 import '../utils/format_rupiah.dart';
 import '../widget/sidebar.dart';
 import 'asisten_ai.dart';
@@ -29,7 +32,17 @@ class _BerandaPageState extends State<BerandaPage> {
   }
 
   Future<void> _loadData() async {
+    final userId = UserSession.currentUserId;
     setState(() => _isLoading = true);
+    try {
+      await BudgetServices.muatDariDatabase();
+    } catch (e) {
+      if (!mounted || UserSession.currentUser?.firebaseId != userId) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Gagal memuat budget: $e')));
+    }
+    if (!mounted || UserSession.currentUser?.firebaseId != userId) return;
+
     try {
       final data = await _dbService.getTransaksi();
       final hasil = data.map((item) {
@@ -38,27 +51,27 @@ class _BerandaPageState extends State<BerandaPage> {
           firebaseId: item['firebaseId']?.toString(),
           judul_transaksi: item['judul_transaksi']?.toString() ?? '',
           nominal: (item['nominal'] as num?)?.toDouble() ?? 0,
-          tipe_transaksi:
-              item['tipe_transaksi']?.toString() ?? 'Pengeluaran',
+          tipe_transaksi: item['tipe_transaksi']?.toString() ?? 'Pengeluaran',
           nama_kategori: item['nama_kategori']?.toString() ?? 'Umum',
-          tanggal: DateTime.tryParse(item['tanggal']?.toString() ?? '') ??
+          tanggal:
+              DateTime.tryParse(item['tanggal']?.toString() ?? '') ??
               DateTime.now(),
         );
       }).toList();
 
       hasil.sort((a, b) => b.tanggal.compareTo(a.tanggal));
 
-      if (!mounted) return;
+      if (!mounted || UserSession.currentUser?.firebaseId != userId) return;
       setState(() {
         _transaksi = hasil;
       });
     } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Gagal memuat data beranda: $e')),
-      );
+      if (!mounted || UserSession.currentUser?.firebaseId != userId) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Gagal memuat data beranda: $e')));
     } finally {
-      if (mounted) {
+      if (mounted && UserSession.currentUser?.firebaseId == userId) {
         setState(() => _isLoading = false);
       }
     }
@@ -72,14 +85,15 @@ class _BerandaPageState extends State<BerandaPage> {
       .where((item) => item.tipe_transaksi.toLowerCase() != 'pemasukan')
       .fold(0, (sum, item) => sum + item.nominal);
 
-  double get _totalSaldo => _totalPemasukan - _totalPengeluaran;
+  double get _totalSaldo =>
+      _totalPemasukan -
+      _totalPengeluaran -
+      BudgetServices.totalBudgetSudahDigunakan;
 
   Future<void> _bukaAsistenAi() async {
     await Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (context) => const AsistenAiPage(),
-      ),
+      MaterialPageRoute(builder: (context) => const AsistenAiPage()),
     );
     if (mounted) {
       await _loadData();
@@ -89,10 +103,7 @@ class _BerandaPageState extends State<BerandaPage> {
   Future<void> _bukaDetail(Transaksi transaksi) async {
     await Navigator.of(context).push<Object>(
       MaterialPageRoute<Object>(
-        builder: (_) => TransaksiDetail(
-          transaksi: transaksi,
-          bisaEdit: false,
-        ),
+        builder: (_) => TransaksiDetail(transaksi: transaksi, bisaEdit: false),
       ),
     );
   }
@@ -119,7 +130,7 @@ class _BerandaPageState extends State<BerandaPage> {
                   ),
                   const SizedBox(height: 16),
                   Card(
-                    color: colorScheme.primaryContainer,
+                    color: Colors.white,
                     child: Padding(
                       padding: const EdgeInsets.all(20),
                       child: Column(
@@ -127,22 +138,16 @@ class _BerandaPageState extends State<BerandaPage> {
                         children: [
                           Text(
                             'Total Saldo',
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleSmall
-                                ?.copyWith(
-                                  color: colorScheme.onPrimaryContainer,
-                                ),
+                            style: Theme.of(context).textTheme.titleSmall
+                                ?.copyWith(color: colorScheme.onSurface),
                           ),
                           const SizedBox(height: 6),
                           Text(
                             formatRupiah(_totalSaldo),
-                            style: Theme.of(context)
-                                .textTheme
-                                .headlineMedium
+                            style: Theme.of(context).textTheme.headlineMedium
                                 ?.copyWith(
                                   fontWeight: FontWeight.bold,
-                                  color: colorScheme.onPrimaryContainer,
+                                  color: colorScheme.onSurface,
                                 ),
                           ),
                           const SizedBox(height: 16),
@@ -181,6 +186,8 @@ class _BerandaPageState extends State<BerandaPage> {
                       icon: const Icon(Icons.smart_toy),
                       label: const Text('Tanya Asisten DompetAI'),
                       style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.cyan,
+                        foregroundColor: AppColors.onCyan,
                         padding: const EdgeInsets.symmetric(vertical: 14),
                       ),
                     ),
@@ -191,9 +198,7 @@ class _BerandaPageState extends State<BerandaPage> {
                     children: [
                       Text(
                         'Transaksi Terbaru',
-                        style: Theme.of(context)
-                            .textTheme
-                            .titleMedium
+                        style: Theme.of(context).textTheme.titleMedium
                             ?.copyWith(fontWeight: FontWeight.w600),
                       ),
                       TextButton(
@@ -262,9 +267,8 @@ class _RingkasanItem extends StatelessWidget {
               Text(label, style: Theme.of(context).textTheme.bodySmall),
               Text(
                 formatRupiah(nominal),
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
+                style: Theme.of(context).textTheme.bodyMedium
+                    ?.copyWith(fontWeight: FontWeight.w600),
                 overflow: TextOverflow.ellipsis,
               ),
             ],

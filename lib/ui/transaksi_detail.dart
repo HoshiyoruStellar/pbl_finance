@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../model/transaksi.dart';
 import '../services/database_services.dart';
+import '../utils/app_colors.dart';
 import '../utils/format_rupiah.dart';
 import 'transaksi_update_form.dart';
 
@@ -73,9 +74,9 @@ class _TransaksiDetailState extends State<TransaksiDetail> {
       Navigator.pop(context, true);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Gagal menghapus transaksi: $e')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Gagal menghapus transaksi: $e')));
     } finally {
       if (mounted) {
         setState(() => _isDeleting = false);
@@ -152,7 +153,10 @@ class _TransaksiDetailState extends State<TransaksiDetail> {
                     ? const SizedBox(
                         height: 18,
                         width: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
+                        child: CircularProgressIndicator(
+                          color: AppColors.cyanBright,
+                          strokeWidth: 2,
+                        ),
                       )
                     : const Icon(Icons.delete_outline),
                 label: const Text('Hapus'),

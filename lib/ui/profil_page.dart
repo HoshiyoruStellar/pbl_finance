@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../model/user.dart';
 import '../services/database_services.dart';
+import '../utils/app_colors.dart';
 import '../widget/sidebar.dart';
 
 class ProfilPage extends StatefulWidget {
@@ -97,13 +98,15 @@ class _ProfilPageState extends State<ProfilPage> {
         _sembunyikanPassword = true;
       });
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Profil berhasil diperbarui di database.')),
+        const SnackBar(
+          content: Text('Profil berhasil diperbarui di database.'),
+        ),
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Gagal memperbarui profil: $e')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Gagal memperbarui profil: $e')));
     } finally {
       if (mounted) {
         setState(() => _isSaving = false);
@@ -121,17 +124,15 @@ class _ProfilPageState extends State<ProfilPage> {
       leading: Icon(icon),
       title: Text(
         label,
-        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: Colors.grey.shade600,
-            ),
+        style: Theme.of(context).textTheme.bodySmall
+            ?.copyWith(color: Colors.grey.shade600),
       ),
       subtitle: Padding(
         padding: const EdgeInsets.only(top: 2),
         child: Text(
           nilai.trim().isEmpty ? '-' : nilai,
-          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w500,
-              ),
+          style: Theme.of(context).textTheme.titleMedium
+              ?.copyWith(fontWeight: FontWeight.w500),
         ),
       ),
     );
@@ -163,10 +164,7 @@ class _ProfilPageState extends State<ProfilPage> {
         errorBorder: InputBorder.none,
         focusedErrorBorder: InputBorder.none,
         filled: true,
-        fillColor: Theme.of(context)
-            .colorScheme
-            .surfaceContainerHighest
-            .withValues(alpha: 0.45),
+        fillColor: Colors.white,
       ),
     );
   }
@@ -209,14 +207,14 @@ class _ProfilPageState extends State<ProfilPage> {
                   Center(
                     child: CircleAvatar(
                       radius: 40,
-                      backgroundColor:
-                          Theme.of(context).colorScheme.primaryContainer,
+                      backgroundColor: const Color(0xFF00BCD4),
                       child: Text(
                         inisial,
-                        style: Theme.of(context)
-                            .textTheme
-                            .headlineMedium
-                            ?.copyWith(fontWeight: FontWeight.bold),
+                        style: Theme.of(context).textTheme.headlineMedium
+                            ?.copyWith(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                            ),
                       ),
                     ),
                   ),
@@ -224,9 +222,7 @@ class _ProfilPageState extends State<ProfilPage> {
                   Text(
                     user.nama,
                     textAlign: TextAlign.center,
-                    style: Theme.of(context)
-                        .textTheme
-                        .titleLarge
+                    style: Theme.of(context).textTheme.titleLarge
                         ?.copyWith(fontWeight: FontWeight.bold),
                   ),
                   Text(
@@ -258,8 +254,8 @@ class _ProfilPageState extends State<ProfilPage> {
                       label: 'Nama Lengkap',
                       validator: (value) =>
                           value == null || value.trim().isEmpty
-                              ? 'Nama tidak boleh kosong'
-                              : null,
+                          ? 'Nama tidak boleh kosong'
+                          : null,
                     ),
                     const SizedBox(height: 12),
                     _buildFieldTanpaGaris(
@@ -310,10 +306,9 @@ class _ProfilPageState extends State<ProfilPage> {
                               : Icons.visibility_outlined,
                         ),
                       ),
-                      validator: (value) =>
-                          value == null || value.length < 6
-                              ? 'Password minimal 6 karakter'
-                              : null,
+                      validator: (value) => value == null || value.length < 6
+                          ? 'Password minimal 6 karakter'
+                          : null,
                     ),
                     const SizedBox(height: 24),
                     FilledButton.icon(
@@ -324,7 +319,7 @@ class _ProfilPageState extends State<ProfilPage> {
                               width: 18,
                               child: CircularProgressIndicator(
                                 strokeWidth: 2,
-                                color: Colors.white,
+                                color: AppColors.onCyan,
                               ),
                             )
                           : const Icon(Icons.save_outlined),

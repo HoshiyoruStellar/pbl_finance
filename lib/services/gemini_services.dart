@@ -1,17 +1,51 @@
 import 'dart:convert';
+
 import 'package:http/http.dart' as http;
 
+import '../model/user.dart';
+import 'database_services.dart';
+
 class GeminiServices {
-  static const String _apiKey = 'Gemini API Key taruh di sini';
+  static const String _apiKey =
+      'Gemini API Key taruh di sini';
   static const String _model = 'gemini-3.5-flash-lite';
 
-  static final riwayatChat = [
-    {
-      'pengirim': 'ai',
-      'teks':
-          'Halo! Ada yang mau kamu cek atau diskusikan soal keuanganmu hari ini?',
-    },
+  static const String salamPembuka =
+      'Halo! Ada yang mau kamu cek atau diskusikan soal keuanganmu hari ini?';
+
+  static final List<Map<String, String>> riwayatChat = [
+    {'pengirim': 'ai', 'teks': salamPembuka},
   ];
+
+  static void clearRiwayatChat() {
+    riwayatChat.clear();
+  }
+
+  static void resetRiwayatChat() {
+    riwayatChat
+      ..clear()
+      ..add({'pengirim': 'ai', 'teks': salamPembuka});
+  }
+
+  static Future<void> muatRiwayatChat(String userId) async {
+    riwayatChat.clear();
+    final riwayat = await DatabaseService().getRiwayatChat(userId);
+    if (UserSession.currentUser?.firebaseId != userId) return;
+
+    if (riwayat.isEmpty) {
+      riwayatChat.add({'pengirim': 'ai', 'teks': salamPembuka});
+      return;
+    }
+
+    riwayatChat.addAll(
+      riwayat.map(
+        (pesan) => {
+          'pengirim': pesan['pengirim'] ?? 'ai',
+          'teks': pesan['teks'] ?? '',
+        },
+      ),
+    );
+  }
 
   // Membersihkan sisa simbol Markdown agar rapi di widget Text Flutter
   static String _bersihkanFormatTeks(String teks) {
@@ -35,7 +69,8 @@ class GeminiServices {
       'https://generativelanguage.googleapis.com/v1beta/models/$_model:generateContent?key=$_apiKey',
     );
 
-    final instruksiSistem = '''
+    final instruksiSistem =
+        '''
 Kamu adalah DompetAI, teman diskusi keuangan pribadi di aplikasi DompetAI.
 
 Gaya bicara & aturan wajib:
@@ -103,10 +138,7 @@ $ringkasanKeuangan
             ],
           },
           'contents': contents,
-          'generationConfig': {
-            'temperature': 0.7,
-            'maxOutputTokens': 350,
-          },
+          'generationConfig': {'temperature': 0.7, 'maxOutputTokens': 350},
         }),
       );
 

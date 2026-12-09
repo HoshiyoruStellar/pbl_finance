@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 
 import '../model/transaksi.dart';
 import '../services/database_services.dart';
+import '../utils/app_colors.dart';
+import '../utils/kategori_transaksi.dart';
 
 class TransaksiForm extends StatefulWidget {
   const TransaksiForm({super.key});
@@ -19,14 +21,7 @@ class _TransaksiFormState extends State<TransaksiForm> {
   final _tanggalController = TextEditingController();
   final DatabaseService _dbService = DatabaseService();
 
-  static const List<String> _saranKategori = [
-    'Makanan',
-    'Transport',
-    'Belanja',
-    'Tagihan',
-    'Kuliah',
-    'Gaji',
-  ];
+  static const List<String> _saranKategori = [...kategoriPengeluaran, 'Gaji'];
 
   String _tipeTransaksi = 'Pengeluaran';
   DateTime? _tanggal;
@@ -93,9 +88,9 @@ class _TransaksiFormState extends State<TransaksiForm> {
       Navigator.pop(context, transaksiBaru);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Gagal menyimpan transaksi: $e')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Gagal menyimpan transaksi: $e')));
     } finally {
       if (mounted) {
         setState(() => _isLoading = false);
@@ -137,7 +132,9 @@ class _TransaksiFormState extends State<TransaksiForm> {
             const SizedBox(height: 16),
             TextFormField(
               controller: _nominalController,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
               inputFormatters: [
                 FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*')),
               ],
@@ -185,7 +182,8 @@ class _TransaksiFormState extends State<TransaksiForm> {
                 suffixIcon: Icon(Icons.calendar_month_outlined),
               ),
               onTap: _pilihTanggal,
-              validator: (_) => _tanggal == null ? 'Tanggal wajib dipilih' : null,
+              validator: (_) =>
+                  _tanggal == null ? 'Tanggal wajib dipilih' : null,
             ),
             const SizedBox(height: 24),
             FilledButton(
@@ -194,7 +192,10 @@ class _TransaksiFormState extends State<TransaksiForm> {
                   ? const SizedBox(
                       height: 20,
                       width: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
+                      child: CircularProgressIndicator(
+                        color: AppColors.onCyan,
+                        strokeWidth: 2,
+                      ),
                     )
                   : const Text('Simpan'),
             ),

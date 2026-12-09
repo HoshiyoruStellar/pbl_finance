@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../model/user.dart';
+import '../services/budget_services.dart';
 import '../services/database_services.dart';
+import '../services/gemini_services.dart';
+import '../utils/app_colors.dart';
 import 'beranda.dart';
 import 'register_page.dart';
 
@@ -40,20 +44,25 @@ class _LoginPageState extends State<LoginPage> {
       if (user == null) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Email atau password salah, atau akun belum terdaftar.'),
+            content: Text(
+              'Email atau password salah, atau akun belum terdaftar.',
+            ),
           ),
         );
         return;
       }
 
-      Navigator.of(context).pushReplacement(
+      UserSession.currentUser = user;
+      BudgetServices.clearCache();
+      GeminiServices.clearRiwayatChat();
+      Navigator.of(context).pushAndRemoveUntil(
         MaterialPageRoute<void>(builder: (_) => const BerandaPage()),
+        (route) => false,
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Gagal login: $e')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Gagal login: $e')));
     } finally {
       if (mounted) {
         setState(() => _isLoading = false);
@@ -81,15 +90,13 @@ class _LoginPageState extends State<LoginPage> {
                         const Icon(
                           Icons.account_balance_wallet_outlined,
                           size: 56,
-                          color: Color(0xFF176B5B),
+                          color: AppColors.cyan,
                         ),
                         const SizedBox(height: 16),
                         Text(
                           'DompetAI',
                           textAlign: TextAlign.center,
-                          style: Theme.of(context)
-                              .textTheme
-                              .headlineMedium
+                          style: Theme.of(context).textTheme.headlineMedium
                               ?.copyWith(fontWeight: FontWeight.bold),
                         ),
                         const SizedBox(height: 8),
@@ -143,7 +150,7 @@ class _LoginPageState extends State<LoginPage> {
                                     width: 20,
                                     child: CircularProgressIndicator(
                                       strokeWidth: 2,
-                                      color: Colors.white,
+                                      color: AppColors.onCyan,
                                     ),
                                   )
                                 : const Text('Masuk'),
@@ -160,7 +167,9 @@ class _LoginPageState extends State<LoginPage> {
                                     ),
                                   );
                                 },
-                          child: const Text('Belum punya akun? Daftar sekarang'),
+                          child: const Text(
+                            'Belum punya akun? Daftar sekarang',
+                          ),
                         ),
                       ],
                     ),

@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../model/user.dart';
+import '../services/budget_services.dart';
 import '../services/database_services.dart';
+import '../services/gemini_services.dart';
+import '../utils/app_colors.dart';
 import 'beranda.dart';
 
 class RegisterPage extends StatefulWidget {
@@ -46,9 +49,11 @@ class _RegisterPageState extends State<RegisterPage> {
         pekerjaan: _pekerjaanController.text.trim(),
       );
 
-      await _dbService.registerUser(userBaru);
-
+      final userTerdaftar = await _dbService.registerUser(userBaru);
       if (!mounted) return;
+      UserSession.currentUser = userTerdaftar;
+      BudgetServices.clearCache();
+      GeminiServices.clearRiwayatChat();
       Navigator.of(context).pushAndRemoveUntil(
         MaterialPageRoute<void>(builder: (_) => const BerandaPage()),
         (route) => false,
@@ -86,9 +91,7 @@ class _RegisterPageState extends State<RegisterPage> {
                         Text(
                           'Buat Profil DompetAI',
                           textAlign: TextAlign.center,
-                          style: Theme.of(context)
-                              .textTheme
-                              .headlineSmall
+                          style: Theme.of(context).textTheme.headlineSmall
                               ?.copyWith(fontWeight: FontWeight.bold),
                         ),
                         const SizedBox(height: 8),
@@ -106,8 +109,8 @@ class _RegisterPageState extends State<RegisterPage> {
                           ),
                           validator: (value) =>
                               value == null || value.trim().isEmpty
-                                  ? 'Nama wajib diisi'
-                                  : null,
+                              ? 'Nama wajib diisi'
+                              : null,
                         ),
                         const SizedBox(height: 16),
                         TextFormField(
@@ -171,7 +174,7 @@ class _RegisterPageState extends State<RegisterPage> {
                                     width: 20,
                                     child: CircularProgressIndicator(
                                       strokeWidth: 2,
-                                      color: Colors.white,
+                                      color: AppColors.onCyan,
                                     ),
                                   )
                                 : const Text('Daftar & Masuk'),

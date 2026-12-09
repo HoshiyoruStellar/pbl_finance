@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../model/transaksi.dart';
+import '../model/user.dart';
 import '../services/database_services.dart';
 import '../widget/sidebar.dart';
 import 'transaksi_detail.dart';
@@ -27,6 +28,7 @@ class _TransaksiPageState extends State<TransaksiPage> {
   }
 
   Future<void> _loadTransaksi() async {
+    final userId = UserSession.currentUserId;
     setState(() => _isLoading = true);
     try {
       final data = await _dbService.getTransaksi();
@@ -36,25 +38,24 @@ class _TransaksiPageState extends State<TransaksiPage> {
           firebaseId: item['firebaseId']?.toString(),
           judul_transaksi: item['judul_transaksi']?.toString() ?? '',
           nominal: (item['nominal'] as num?)?.toDouble() ?? 0,
-          tipe_transaksi:
-              item['tipe_transaksi']?.toString() ?? 'Pengeluaran',
+          tipe_transaksi: item['tipe_transaksi']?.toString() ?? 'Pengeluaran',
           nama_kategori: item['nama_kategori']?.toString() ?? 'Umum',
-          tanggal: DateTime.tryParse(item['tanggal']?.toString() ?? '') ??
+          tanggal:
+              DateTime.tryParse(item['tanggal']?.toString() ?? '') ??
               DateTime.now(),
         );
       }).toList();
 
-      if (!mounted) return;
+      if (!mounted || UserSession.currentUser?.firebaseId != userId) return;
       setState(() {
         _transaksi = hasil;
       });
     } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Gagal memuat transaksi: $e')),
-      );
+      if (!mounted || UserSession.currentUser?.firebaseId != userId) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Gagal memuat transaksi: $e')));
     } finally {
-      if (mounted) {
+      if (mounted && UserSession.currentUser?.firebaseId == userId) {
         setState(() => _isLoading = false);
       }
     }
@@ -62,9 +63,7 @@ class _TransaksiPageState extends State<TransaksiPage> {
 
   Future<void> _tambahTransaksi() async {
     final transaksi = await Navigator.of(context).push<Transaksi>(
-      MaterialPageRoute<Transaksi>(
-        builder: (_) => const TransaksiForm(),
-      ),
+      MaterialPageRoute<Transaksi>(builder: (_) => const TransaksiForm()),
     );
     if (transaksi != null && mounted) {
       await _loadTransaksi();
@@ -125,4 +124,4 @@ class _TransaksiPageState extends State<TransaksiPage> {
       ),
     );
   }
-} 
+}

@@ -44,5 +44,13 @@ class User {
 class UserSession {
   static User? currentUser;
 
-  static String get userId => currentUser?.firebaseId ?? 'default_user';
+  static String get currentUserId {
+    final id = currentUser?.firebaseId;
+    if (id == null || id.isEmpty) {
+      throw StateError('Tidak ada user yang sedang login');
+    }
+    return id;
+  }
+
+  static String get userId => currentUserId;
 }

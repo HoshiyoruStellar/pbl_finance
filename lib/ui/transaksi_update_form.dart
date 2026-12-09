@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../model/transaksi.dart';
 import '../services/database_services.dart';
+import '../utils/app_colors.dart';
 
 class TransaksiUpdateForm extends StatefulWidget {
   const TransaksiUpdateForm({super.key, required this.transaksi});
@@ -158,7 +159,9 @@ class _TransaksiUpdateFormState extends State<TransaksiUpdateForm> {
             const SizedBox(height: 16),
             TextFormField(
               controller: _nominalController,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
               inputFormatters: [
                 FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*')),
               ],
@@ -213,7 +216,10 @@ class _TransaksiUpdateFormState extends State<TransaksiUpdateForm> {
                   ? const SizedBox(
                       height: 20,
                       width: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
+                      child: CircularProgressIndicator(
+                        color: AppColors.onCyan,
+                        strokeWidth: 2,
+                      ),
                     )
                   : const Text('Simpan Perubahan'),
             ),
