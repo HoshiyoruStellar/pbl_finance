@@ -6,8 +6,7 @@ import '../model/user.dart';
 import 'database_services.dart';
 
 class GeminiServices {
-  static const String _apiKey =
-      'Gemini API Key taruh di sini';
+  static const String _apiKey = String.fromEnvironment('DompetAI_Key');
   static const String _model = 'gemini-3.5-flash-lite';
 
   static const String salamPembuka =
@@ -62,7 +61,7 @@ class GeminiServices {
     required String ringkasanKeuangan,
   }) async {
     if (_apiKey.isEmpty) {
-      return 'Gemini API Key taruh di sini';
+      return 'API Key DompetAI belum dikonfigurasi. Jalankan aplikasi dengan parameter --dart-define=DompetAI_Key=API_KEY_ANDA.';
     }
 
     final uri = Uri.parse(
@@ -95,7 +94,7 @@ $ringkasanKeuangan
       // Lewati salam pembuka awal atau pesan error agar urutan role tetap valid
       if (teks.isEmpty ||
           teks.startsWith('Halo! Ada yang mau kamu cek') ||
-          teks.startsWith('API Key belum') ||
+          teks.startsWith('API Key DompetAI belum dikonfigurasi') ||
           teks.startsWith('Gagal terhubung') ||
           teks.startsWith('Koneksi bermasalah')) {
         continue;
